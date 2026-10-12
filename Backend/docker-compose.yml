@@ -1,0 +1,48 @@
+
+services:
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Runs schema.sql against the existing PostgreSQL container
+  migrate:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: url-shortener-db
+      PGPORT: "5432"
+      PGDATABASE: urlshortener
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    volumes:
+      - ./schema.sql:/schema.sql:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
+    depends_on:
+      - redis
+    restart: "no"
+
+  # FastAPI backend
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: url-shortener-db
+      DB_NAME: urlshortener
+      DB_PASSWORD: postgres
+      DB_PORT: "5432"
+      DB_USER: postgres
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped

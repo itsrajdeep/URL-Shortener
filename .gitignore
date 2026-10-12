@@ -1,4 +1,16 @@
-backend/venv
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Test cache
+.pytest_cache/
+
+# Ruff cache
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+
+# Environment variables
 .env

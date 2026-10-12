@@ -3,6 +3,7 @@ import random
 import string
 import time
 import uuid
+import os
 
 import psycopg
 import redis
@@ -25,11 +26,11 @@ class URLRequest(BaseModel):
 
 #Postgres Connection
 conn = psycopg.connect(
-    host = "localhost",
-    port = 5432,
-    dbname = "urlshortener",
-    user = "postgres",
-    password = "postgres"
+    host=os.getenv("DB_HOST", "localhost"),
+    port=int(os.getenv("DB_PORT", "5432")),
+    dbname=os.getenv("DB_NAME", "urlshortener"),
+    user=os.getenv("DB_USER", "postgres"),
+    password=os.getenv("DB_PASSWORD", "postgres"),
 )
 cur = conn.cursor()
 
@@ -50,9 +51,9 @@ def record_click(code:str):
 
 #Redis Connection
 r = redis.Redis(
-    host="localhost",
-    port=6379,
-    decode_responses=True
+    host=os.getenv("REDIS_HOST", "localhost"),
+    port=int(os.getenv("REDIS_PORT", "6379")),
+    decode_responses=True,
 )
 
 #rate-limit Dependency
