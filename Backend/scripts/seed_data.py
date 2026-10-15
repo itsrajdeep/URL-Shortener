@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 
 import psycopg
 
-
 # Configuration
 NUM_URLS = 100_000
 NUM_CLICKS = 1_000_000
@@ -107,18 +106,17 @@ def seed_database():
 
         # Bulk-load URLs. created_at and optional expires_at
         # are omitted so their database defaults can apply.
-        with conn.cursor() as cur:
-            with cur.copy(
-                """
+        with conn.cursor() as cur, cur.copy(
+            """
                 COPY urls (short_code, original_url)
                 FROM STDIN
                 """
-            ) as copy:
-                for code in codes:
-                    original_url = (
-                        f"https://example.com/page/{code}"
-                    )
-                    copy.write_row((code, original_url))
+        ) as copy:
+            for code in codes:
+                original_url = (
+                    f"https://example.com/page/{code}"
+                )
+                copy.write_row((code, original_url))
 
         print(f"Inserted {NUM_URLS:,} URLs.")
 
@@ -141,34 +139,33 @@ def seed_database():
         inserted = 0
 
         # Generate and insert clicks in bounded-size batches.
-        with conn.cursor() as cur:
-            with cur.copy(copy_sql) as copy:
-                for batch_start in range(
-                    0, NUM_CLICKS, CLICK_BATCH_SIZE
-                ):
-                    batch_end = min(
-                        batch_start + CLICK_BATCH_SIZE,
-                        NUM_CLICKS,
-                    )
+        with conn.cursor() as cur, cur.copy(copy_sql) as copy:
+            for batch_start in range(
+                0, NUM_CLICKS, CLICK_BATCH_SIZE
+            ):
+                batch_end = min(
+                    batch_start + CLICK_BATCH_SIZE,
+                    NUM_CLICKS,
+                )
 
-                    for _ in range(batch_start, batch_end):
-                        code = rng.choice(codes)
+                for _ in range(batch_start, batch_end):
+                    code = rng.choice(codes)
 
-                        if timestamp_column:
-                            seconds = rng.randint(
-                                0, 30 * 24 * 60 * 60
-                            )
-                            clicked_at = start + timedelta(
-                                seconds=seconds
-                            )
-                            copy.write_row((code, clicked_at))
-                        else:
-                            copy.write_row((code,))
+                    if timestamp_column:
+                        seconds = rng.randint(
+                            0, 30 * 24 * 60 * 60
+                        )
+                        clicked_at = start + timedelta(
+                            seconds=seconds
+                        )
+                        copy.write_row((code, clicked_at))
+                    else:
+                        copy.write_row((code,))
 
-                    inserted = batch_end
-                    print(
-                        f"Prepared {inserted:,}/{NUM_CLICKS:,} clicks"
-                    )
+                inserted = batch_end
+                print(
+                    f"Prepared {inserted:,}/{NUM_CLICKS:,} clicks"
+                )
 
         # Refresh the sequence if the table uses SERIAL for its ID.
         conn.execute(

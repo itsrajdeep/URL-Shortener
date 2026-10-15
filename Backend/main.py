@@ -1,9 +1,9 @@
 import logging
+import os
 import random
 import string
 import time
 import uuid
-import os
 
 import psycopg
 import redis
@@ -19,6 +19,9 @@ app = FastAPI() #creates the application
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+URL_CACHE_ENABLED = (
+    os.getenv("URL_CACHE_ENABLED", "true").lower() == "true"
+)
 
 #Pydantic check
 class URLRequest(BaseModel):
@@ -144,46 +147,62 @@ def shorten(request: URLRequest,_: None = Depends(rate_limit)):  #My /shorten AP
     }
 
 
-#Redirect
-@app.get("/{code}")   #when someone visits code
+# Redirect
+@app.get("/{code}")
 def redirect(code: str):
-    try:
-        cached_url = r.get(code)
-        
-        if cached_url:
-            logger.info("CACHE HIT: %s",code)
-            record_click(code)
+    original_url = None
 
-            return RedirectResponse(
-            url=cached_url,
-            status_code=302
+    # Redis URL cache is optional.
+    if URL_CACHE_ENABLED:
+        try:
+            original_url = r.get(code)
+
+            if original_url:
+                logger.info("CACHE HIT: %s", code)
+
+        except redis.RedisError as e:
+            logger.error("Redis cache read failed: %s", e)
+
+    # Cache miss, or caching disabled: query PostgreSQL.
+    if not original_url:
+        cur.execute(
+            """
+            SELECT original_url
+            FROM urls
+            WHERE short_code = %s
+              AND (
+                  expires_at IS NULL
+                  OR expires_at > CURRENT_TIMESTAMP
+              )
+            """,
+            (code,)
+        )
+
+        row = cur.fetchone()
+
+        if row is None:
+            raise HTTPException(
+                status_code=404,
+                detail="URL not found or expired"
             )
-        
-        logger.info("CACHE MISS: %s", code)
 
-    except redis.RedisError as e:
-        logger.error("REDIS ERROR while reading cache: %s", e)
-    
-    # Redis unavailable OR cache miss
-    # Fall back to PostgreSQL
-    cur.execute(
-        "Select original_url from urls where short_code=%s  AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)",(code,)
-    )
-    row = cur.fetchone()
-    if row is None:
-        raise HTTPException(status_code=404,detail="URL not Found or expired")
+        original_url = row[0]
+
+        # Populate Redis only when caching is enabled.
+        if URL_CACHE_ENABLED:
+            try:
+                r.set(code, original_url, ex=300)
+                logger.info("CACHE MISS; URL CACHED: %s", code)
+            except redis.RedisError as e:
+                logger.error("Redis cache write failed: %s", e)
 
     record_click(code)
-    # 3. Store URL in Redis with 5-minute TTL
-    original_url = row[0]
-    try:
-        r.set(code,original_url, ex=300)
-        logger.info("CACHED: %s",code)
 
-    except redis.RedisError as e:
-        logger.error("Redis Error While Storing Cache: %s",e)
+    return RedirectResponse(
+        url=original_url,
+        status_code=302
+    )
 
-    return RedirectResponse(url=original_url,status_code=302)
 
 # Top 10 most-clicked URLs
 @app.get("/stats/top")

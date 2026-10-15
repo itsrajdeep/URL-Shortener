@@ -40,6 +40,7 @@ services:
       DB_USER: postgres
       REDIS_HOST: redis
       REDIS_PORT: "6379"
+      URL_CACHE_ENABLED: ${URL_CACHE_ENABLED:-true}
     depends_on:
       migrate:
         condition: service_completed_successfully
