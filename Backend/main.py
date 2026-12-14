@@ -18,12 +18,21 @@ from pydantic import (  #Pydantic helps FastAPI understand and validate the inco
 app = FastAPI() #creates the application
 
 #CORS
+default_origins = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "https://url-shortener-chi-neon.vercel.app",
+]
+extra_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=[*default_origins, *extra_origins],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -136,8 +145,12 @@ def generate_code():
 
 #Shorten
 @app.post("/shorten") #when someone sends a post request to this function runs the function defined below
-def shorten(request: URLRequest,_: None = Depends(rate_limit)):  #My /shorten API expects a JSON object containing a url string.
-    original_url = str(request.url)
+def shorten(
+    payload: URLRequest,
+    http_request: Request,
+    _: None = Depends(rate_limit),
+):  #My /shorten API expects a JSON object containing a url string.
+    original_url = str(payload.url)
     expires_at = None
     while True :
         short_code = generate_code()
@@ -148,15 +161,20 @@ def shorten(request: URLRequest,_: None = Depends(rate_limit)):  #My /shorten AP
                 VALUES (%s, %s, %s)
                 RETURNING short_code
                 """,
-                (short_code, original_url, expires_at)        
+                (short_code, original_url, expires_at)
             )
             conn.commit()
             break
         except psycopg.errors.UniqueViolation:
             conn.rollback()
+
+    base_url = (
+        os.getenv("BASE_URL", "").strip().rstrip("/")
+        or str(http_request.base_url).rstrip("/")
+    )
     return {
         "code": short_code,
-        "short_url": f"http://localhost:8000/{short_code}"
+        "short_url": f"{base_url}/{short_code}"
     }
 
 

@@ -91,6 +91,7 @@ Open `http://localhost:3000`.
 | `REDIS_HOST` | `localhost` | Redis host (`redis` in Docker Compose) |
 | `REDIS_PORT` | `6379` | Redis port |
 | `URL_CACHE_ENABLED` | `true` | Enable/disable Redis redirect caching |
+| `BASE_URL` | Request origin | Optional public base URL returned by `POST /shorten` |
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5432/urlshortener` | Connection string used by `Backend/scripts/seed_data.py` |
 | `NEXT_PUBLIC_API_URL` | — | Backend base URL used by the Next.js frontend |
 

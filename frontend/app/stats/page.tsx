@@ -2,11 +2,17 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type DailyClick = {
   date: string;
   clicks: number;
+};
+
+type TopUrl = {
+  short_code: string;
+  original_url: string;
+  total_clicks: number;
 };
 
 export default function StatsPage() {
@@ -15,9 +21,58 @@ export default function StatsPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function fetchStats(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  const [topUrls, setTopUrls] = useState<TopUrl[]>([]);
+  const [topLoading, setTopLoading] = useState(true);
+  const [topError, setTopError] = useState("");
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadTopUrls() {
+      try {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+        if (!apiUrl) {
+          throw new Error("API URL is not configured.");
+        }
+
+        const response = await fetch(`${apiUrl}/stats/top`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.detail || "Failed to fetch top URLs."
+          );
+        }
+
+        if (active) {
+          setTopUrls(data);
+        }
+      } catch (err) {
+        if (active) {
+          setTopError(
+            err instanceof Error
+              ? err.message
+              : "Failed to load top URLs."
+          );
+        }
+      } finally {
+        if (active) {
+          setTopLoading(false);
+        }
+      }
+    }
+
+    loadTopUrls();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function loadStatsForCode(targetCode: string) {
+    const trimmed = targetCode.trim();
+    if (!trimmed) return;
+
+    setCode(trimmed);
     setError("");
     setStats(null);
     setLoading(true);
@@ -30,7 +85,7 @@ export default function StatsPage() {
       }
 
       const response = await fetch(
-        `${apiUrl}/stats/${encodeURIComponent(code.trim())}`
+        `${apiUrl}/stats/${encodeURIComponent(trimmed)}`
       );
 
       const data = await response.json();
@@ -51,6 +106,11 @@ export default function StatsPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function fetchStats(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await loadStatsForCode(code);
   }
 
   const totalClicks =
@@ -163,6 +223,69 @@ export default function StatsPage() {
             </div>
           </section>
         )}
+
+        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-lg font-bold text-slate-900">
+              Top Clicked URLs
+            </h2>
+            <span className="text-xs font-medium text-slate-400">
+              Top 10
+            </span>
+          </div>
+
+          {topLoading ? (
+            <p className="mt-4 text-sm text-slate-500">
+              Loading leaderboard...
+            </p>
+          ) : topError ? (
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+            >
+              {topError}
+            </p>
+          ) : topUrls.length === 0 ? (
+            <p className="mt-4 text-sm text-slate-500">
+              No link clicks recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-slate-100">
+              {topUrls.map((item, index) => (
+                <li
+                  key={item.short_code}
+                  className="flex items-center justify-between gap-4 py-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="w-6 shrink-0 text-sm font-semibold text-slate-400">
+                      #{index + 1}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => loadStatsForCode(item.short_code)}
+                      className="shrink-0 rounded-lg bg-blue-50 px-2.5 py-1 font-mono text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+                    >
+                      {item.short_code}
+                    </button>
+                    <a
+                      href={item.original_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={item.original_url}
+                      className="truncate text-sm text-slate-600 hover:text-slate-900"
+                    >
+                      {item.original_url}
+                    </a>
+                  </div>
+
+                  <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                    {item.total_clicks.toLocaleString()} clicks
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </main>
   );

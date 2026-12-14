@@ -74,6 +74,20 @@ def test_shorten_returns_valid_code():
     assert len(data["code"]) > 0
 
 
+def test_shorten_uses_base_url_env_or_request_origin(monkeypatch):
+    monkeypatch.delenv("BASE_URL", raising=False)
+    resp_default = client.post("/shorten", json={"url": "https://example.com/a"})
+    assert resp_default.status_code == 200
+    data_default = resp_default.json()
+    assert data_default["short_url"] == f"http://testserver/{data_default['code']}"
+
+    monkeypatch.setenv("BASE_URL", "https://sho.rt/")
+    resp_env = client.post("/shorten", json={"url": "https://example.com/b"})
+    assert resp_env.status_code == 200
+    data_env = resp_env.json()
+    assert data_env["short_url"] == f"https://sho.rt/{data_env['code']}"
+
+
 def test_invalid_url():
     response = client.post(
         "/shorten",
