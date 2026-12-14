@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 type DailyClick = {
@@ -63,12 +64,12 @@ export default function StatsPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-12 sm:px-6 sm:py-16">
       <div className="mx-auto max-w-3xl">
-        <a
+        <Link
           href="/"
           className="text-sm font-semibold text-blue-600 hover:text-blue-800"
         >
           ← Back to URL Shortener
-        </a>
+        </Link>
 
         <header className="mb-8 mt-6">
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">

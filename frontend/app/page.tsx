@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 export default function Home() {
@@ -160,12 +161,12 @@ export default function Home() {
         </section>
 
         <footer className="mt-6 flex flex-wrap justify-center gap-5 text-sm">
-          <a
+          <Link
             href="/stats"
             className="font-medium text-blue-700 hover:text-blue-900"
           >
             View link statistics →
-          </a>
+          </Link>
         </footer>
 
         <p className="mt-8 text-center text-xs text-slate-400">

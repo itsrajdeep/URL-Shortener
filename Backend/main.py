@@ -8,8 +8,8 @@ import uuid
 import psycopg
 import redis
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import (  #Pydantic helps FastAPI understand and validate the incoming data.
     BaseModel,
     HttpUrl,

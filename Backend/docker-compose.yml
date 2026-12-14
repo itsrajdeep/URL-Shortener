@@ -1,5 +1,20 @@
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-urlshortener}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-urlshortener}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     healthcheck:
@@ -9,35 +24,36 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Runs schema.sql against the existing PostgreSQL container
+  # Runs schema.sql against PostgreSQL
   migrate:
     image: postgres:16-alpine
     environment:
-      PGHOST: url-shortener-db
+      PGHOST: postgres
       PGPORT: "5432"
-      PGDATABASE: urlshortener
-      PGUSER: postgres
-      PGPASSWORD: postgres
+      PGDATABASE: ${DB_NAME:-urlshortener}
+      PGUSER: ${DB_USER:-postgres}
+      PGPASSWORD: ${DB_PASSWORD:-postgres}
     volumes:
       - ./schema.sql:/schema.sql:ro
     command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/schema.sql"]
     depends_on:
-      - redis
+      postgres:
+        condition: service_healthy
     restart: "no"
 
   # FastAPI backend
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: dockerfile
     ports:
       - "8000:8000"
     environment:
-      DB_HOST: url-shortener-db
-      DB_NAME: urlshortener
-      DB_PASSWORD: postgres
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME:-urlshortener}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
       DB_PORT: "5432"
-      DB_USER: postgres
+      DB_USER: ${DB_USER:-postgres}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       URL_CACHE_ENABLED: ${URL_CACHE_ENABLED:-true}
@@ -47,3 +63,6 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  postgres_data:

@@ -2,7 +2,7 @@
 import os
 import random
 
-from locust import HttpUser, task, between
+from locust import HttpUser, between, task
 
 SHORT_CODES = [
     code.strip()
